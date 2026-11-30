@@ -1,0 +1,158 @@
+<!--NP-META
+{"id": "nshelf", "version": "1.0.0", "minCore": 1,
+ "title": {"zh": "N保质期", "en": "N Shelf", "de": "N Haltbar", "ru": "N Срок", "ko": "N 유통기한", "fr": "N Péremption", "es": "N Caducidad"},
+ "desc": {"zh": "记录物品保质期，临期与过期自动提醒", "en": "Track expiry dates with near-due and expired alerts", "de": "Haltbarkeiten verfolgen, mit Frist- und Abgelaufen-Hinweisen", "ru": "Отслеживание сроков годности с напоминаниями", "ko": "유통기한을 기록하고 임박/만료 알림", "fr": "Suivi des dates de péremption avec alertes", "es": "Control de caducidades con avisos"},
+ "icon": "<svg viewBox=\"0 0 24 24\"><path d=\"M6 3h12M6 21h12M7 3c0 4 3 5.5 3 9s-3 5-3 9M17 3c0 4-3 5.5-3 9s3 5 3 9\"/></svg>"}
+-->
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{--danger:#ff5f56;--warn:#ffb224;--soon:#ffd60a}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%}
+body{display:flex;flex-direction:column;background:var(--bg,#0A0B0D);color:var(--text,#EDEEF0);font-family:var(--font-display,system-ui);overflow:hidden;color-scheme:dark}
+.sf-top{display:flex;align-items:center;gap:8px;padding:12px 14px;border-bottom:1px solid var(--border-soft,#1E2025);flex-wrap:wrap}
+.sf-top .tt{font-size:16px;font-weight:700;display:flex;align-items:center;gap:7px;margin-right:auto}
+.sf-top .tt svg{width:18px;height:18px;stroke:var(--accent,#D4FF3F)}
+.sf-chip{padding:4px 10px;border-radius:20px;border:1px solid var(--border,#26282E);background:var(--surface,#121316);font-size:11px;font-weight:600;color:var(--muted,#9B9EA7);cursor:pointer;white-space:nowrap}
+.sf-chip.on{color:var(--accent,#D4FF3F);border-color:var(--accent,#D4FF3F);background:var(--accent-dim,rgba(212,255,63,.12))}
+.sf-chip b{font-family:var(--font-mono,monospace);margin-left:4px}
+.sf-alert{display:none;margin:10px 14px 0;padding:10px 14px;border-radius:var(--r-md,12px);border:1px solid rgba(255,95,86,.4);background:rgba(255,95,86,.1);color:#ff8f88;font-size:12.5px;font-weight:600;line-height:1.5}
+.sf-alert.on{display:block}
+.sf-alert.warn{border-color:rgba(255,178,36,.4);background:rgba(255,178,36,.1);color:#ffcf87}
+.sf-add{display:flex;gap:8px;padding:10px 14px;flex-wrap:wrap}
+.sf-add input{flex:1 1 150px;padding:9px 12px;border-radius:var(--r-sm,10px);border:1px solid var(--border,#26282E);background:var(--surface,#121316);color:var(--text,#EDEEF0);font-size:13px;font-family:inherit;outline:none}
+.sf-add input:focus{border-color:var(--accent,#D4FF3F)}
+.sf-add input[type=date]{flex:0 1 150px;font-family:var(--font-mono,monospace)}
+.sf-add button{padding:9px 16px;border-radius:var(--r-sm,10px);border:none;background:var(--accent,#D4FF3F);color:#0A0B0D;font-size:13px;font-weight:700;cursor:pointer;font-family:inherit}
+.sf-add button.ghost{background:var(--surface,#121316);color:var(--muted,#9B9EA7);border:1px solid var(--border,#26282E)}
+.sf-list{flex:1;overflow-y:auto;padding:4px 14px 16px}
+.sf-item{display:flex;align-items:center;gap:11px;padding:11px 12px;border:1px solid var(--border-soft,#1E2025);border-radius:var(--r-md,12px);background:rgba(18,19,22,.5);margin-bottom:8px;cursor:pointer}
+.sf-item:hover{border-color:var(--faint,#3A3D44)}
+.sf-dot{width:9px;height:9px;border-radius:50%;flex:none;background:var(--accent,#D4FF3F)}
+.sf-item.exp .sf-dot{background:var(--danger)}
+.sf-item.near .sf-dot{background:var(--warn)}
+.sf-item.soon .sf-dot{background:var(--soon)}
+.sf-main{flex:1;min-width:0}
+.sf-name{font-size:14px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sf-item.exp .sf-name{color:#ff8f88}
+.sf-date{font-family:var(--font-mono,monospace);font-size:11px;color:var(--faint,#5A5D66);margin-top:3px}
+.sf-tag{flex:none;font-family:var(--font-mono,monospace);font-size:11px;font-weight:700;padding:4px 9px;border-radius:20px;border:1px solid var(--border,#26282E);color:var(--muted,#9B9EA7)}
+.sf-item.exp .sf-tag{color:var(--danger);border-color:rgba(255,95,86,.45)}
+.sf-item.near .sf-tag{color:var(--warn);border-color:rgba(255,178,36,.45)}
+.sf-item.soon .sf-tag{color:var(--soon);border-color:rgba(255,214,10,.4)}
+.sf-x{flex:none;width:26px;height:26px;border-radius:8px;border:1px solid var(--border,#26282E);background:var(--surface,#121316);color:var(--muted,#9B9EA7);cursor:pointer;font-size:14px;line-height:1;display:flex;align-items:center;justify-content:center}
+.sf-x:hover{color:var(--danger);border-color:var(--danger)}
+.sf-empty{padding:46px 20px;text-align:center;color:var(--faint,#5A5D66);font-size:13px;line-height:2}
+@media (max-width:560px){.sf-add input[type=date]{flex:1 1 120px}}
+</style>
+</head>
+<body>
+<div class="sf-top">
+  <div class="tt" id="ttl"><span id="ttIcon"></span><span id="ttTxt"></span></div>
+  <button class="sf-chip" id="chAll"></button>
+  <button class="sf-chip" id="chNear"></button>
+  <button class="sf-chip" id="chExp"></button>
+</div>
+<div class="sf-alert" id="alert"></div>
+<form class="sf-add" id="form">
+  <input id="name" maxlength="60" autocomplete="off">
+  <input type="date" id="date" required>
+  <button type="submit" id="ok"></button>
+  <button type="button" class="ghost" id="cancel" style="display:none"></button>
+</form>
+<div class="sf-list" id="list"></div>
+<script>
+"use strict";
+const $=id=>document.getElementById(id);
+const I18N={
+zh:{title:"N保质期",namePh:"物品名称，如：纯牛奶",date:"到期日期",add:"添加",save:"保存",cancel:"取消",empty:"还没有记录<br>在上方添加第一件物品吧",expired:"已过期",today:"今天到期",inDays:"{n} 天后",alert:"有 {e} 件已过期，{n} 件 7 天内到期",allOk:"暂无临期物品，一切安好",all:"全部",near:"临期",exp:"已过期",del:"删除"},
+en:{title:"N Shelf",namePh:"Item name, e.g. Milk",date:"Expiry date",add:"Add",save:"Save",cancel:"Cancel",empty:"Nothing here yet<br>Add your first item above",expired:"Expired",today:"Expires today",inDays:"in {n}d",alert:"{e} expired, {n} expiring within 7 days",allOk:"Nothing expiring soon. All good.",all:"All",near:"Soon",exp:"Expired",del:"Delete"},
+de:{title:"N Haltbar",namePh:"Name, z. B. Milch",date:"Ablaufdatum",add:"Hinzufügen",save:"Speichern",cancel:"Abbrechen",empty:"Noch keine Einträge<br>Oben das erste Item hinzufügen",expired:"Abgelaufen",today:"Läuft heute ab",inDays:"in {n} T",alert:"{e} abgelaufen, {n} läuft in 7 Tagen ab",allOk:"Nichts läuft bald ab.",all:"Alle",near:"Bald",exp:"Abgelaufen",del:"Löschen"},
+ru:{title:"N Срок",namePh:"Название, напр. Молоко",date:"Срок годности",add:"Добавить",save:"Сохранить",cancel:"Отмена",empty:"Пока пусто<br>Добавьте первый пункт выше",expired:"Просрочено",today:"Истекает сегодня",inDays:"через {n} дн",alert:"{e} просрочено, {n} истекает за 7 дней",allOk:"Скоро ничего не истекает.",all:"Все",near:"Скоро",exp:"Просрочено",del:"Удалить"},
+ko:{title:"N 유통기한",namePh:"이름 (예: 우유)",date:"유통기한",add:"추가",save:"저장",cancel:"취소",empty:"아직 기록이 없습니다<br>위에서 첫 항목을 추가하세요",expired:"만료됨",today:"오늘 만료",inDays:"{n}일 후",alert:"{e}개 만료, {n}개 7일 내 만료",allOk:"곧 만료되는 항목이 없습니다",all:"전체",near:"임박",exp:"만료",del:"삭제"},
+fr:{title:"N Péremption",namePh:"Nom, ex : Lait",date:"Date d'expiration",add:"Ajouter",save:"Enregistrer",cancel:"Annuler",empty:"Rien pour le moment<br>Ajoutez un premier article ci-dessus",expired:"Périmé",today:"Périmé aujourd'hui",inDays:"dans {n} j",alert:"{e} périmé(s), {n} sous 7 jours",allOk:"Rien n'expire bientôt.",all:"Tout",near:"Bientôt",exp:"Périmé",del:"Supprimer"},
+es:{title:"N Caducidad",namePh:"Nombre, ej.: Leche",date:"Fecha de caducidad",add:"Añadir",save:"Guardar",cancel:"Cancelar",empty:"Aún no hay nada<br>Añade tu primer artículo arriba",expired:"Caducado",today:"Caduca hoy",inDays:"en {n} d",alert:"{e} caducados, {n} en 7 días",allOk:"Nada caduca pronto.",all:"Todo",near:"Pronto",exp:"Caducado",del:"Eliminar"}
+};
+let L="zh",items=[],filter="all",editingId=null;
+const ICON='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12M6 21h12M7 3c0 4 3 5.5 3 9s-3 5-3 9M17 3c0 4-3 5.5-3 9s3 5 3 9"/></svg>';
+const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const tf=(k,v)=>String(T()[k]||k).replace("{n}",v.n!=null?v.n:"").replace("{e}",v.e!=null?v.e:"");
+const T=()=>I18N[L]||I18N.zh;
+function daysLeft(d){const t=new Date();t.setHours(0,0,0,0);const x=new Date(d+"T00:00:00");return Math.round((x-t)/86400000);}
+function clsOf(dl){return dl<0?"exp":dl<=7?"near":dl<=30?"soon":"ok";}
+function save(){return np.call("storeSet",{key:"items",value:items}).catch(()=>{});}
+async function load(){
+  try{const v=await np.call("storeGet",{key:"items"});const j=typeof v==="string"?JSON.parse(v):v;if(Array.isArray(j))items=j;}catch(_){}
+}
+function badgeAndAlert(){
+  const exp=items.filter(i=>daysLeft(i.date)<0).length;
+  const near=items.filter(i=>{const d=daysLeft(i.date);return d>=0&&d<=7;}).length;
+  const n=exp+near;
+  np.call("setBadge",{text:n?String(n):""}).catch(()=>{});
+  const al=$("alert");
+  if(exp||near){al.className="sf-alert on"+(exp?"":" warn");al.textContent=tf("alert",{e:exp,n:near});}
+  else{al.className="sf-alert on warn";al.textContent=T().allOk;}
+}
+function render(){
+  $("ttIcon").innerHTML=ICON;$("ttTxt").textContent=T().title;
+  $("name").placeholder=T().namePh;
+  $("date").title=T().date;
+  $("ok").textContent=editingId?T().save:T().add;
+  $("cancel").textContent=T().cancel;$("cancel").style.display=editingId?"":"none";
+  const cnt={all:items.length,exp:0,near:0};
+  items.forEach(i=>{const c=clsOf(daysLeft(i.date));if(c==="exp")cnt.exp++;else if(c!=="ok")cnt.near++;});
+  $("chAll").innerHTML=esc(T().all)+"<b>"+cnt.all+"</b>";
+  $("chNear").innerHTML=esc(T().near)+" ≤30<b>"+cnt.near+"</b>";
+  $("chExp").innerHTML=esc(T().exp)+"<b>"+cnt.exp+"</b>";
+  $("chAll").classList.toggle("on",filter==="all");
+  $("chNear").classList.toggle("on",filter==="near");
+  $("chExp").classList.toggle("on",filter==="exp");
+  const sorted=items.slice().sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:0);
+  const list=$("list");
+  if(!sorted.length){list.innerHTML='<div class="sf-empty">'+T().empty+"</div>";badgeAndAlert();return;}
+  let html="";
+  sorted.forEach(it=>{
+    const dl=daysLeft(it.date),c=clsOf(dl);
+    if(filter==="exp"&&c!=="exp")return;
+    if(filter==="near"&&c==="ok")return;
+    const tag=dl<0?T().expired:dl===0?T().today:tf("inDays",{n:dl});
+    html+='<div class="sf-item '+c+'" data-id="'+it.id+'"><span class="sf-dot"></span><div class="sf-main"><div class="sf-name">'+esc(it.name)+'</div><div class="sf-date">'+esc(it.date)+"</div></div>"+'<span class="sf-tag">'+esc(tag)+'</span><button class="sf-x" data-x="'+it.id+'" title="'+esc(T().del)+'">×</button></div>';
+  });
+  list.innerHTML=html||'<div class="sf-empty">—</div>';
+  badgeAndAlert();
+}
+$("form").onsubmit=e=>{
+  e.preventDefault();
+  const name=$("name").value.trim(),date=$("date").value;
+  if(!name||!date)return;
+  if(editingId){const it=items.find(x=>x.id===editingId);if(it){it.name=name;it.date=date;}}
+  else items.push({id:Date.now()+"_"+Math.floor(Math.random()*1e4),name:name,date:date});
+  editingId=null;$("name").value="";$("date").value="";
+  save();render();
+};
+$("cancel").onclick=()=>{editingId=null;$("name").value="";$("date").value="";render();};
+$("list").onclick=e=>{
+  const x=e.target.closest("[data-x]");
+  if(x){e.stopPropagation();items=items.filter(i=>i.id!==x.dataset.x);if(editingId===x.dataset.x){editingId=null;$("name").value="";$("date").value="";}save();render();return;}
+  const row=e.target.closest("[data-id]");
+  if(row){const it=items.find(i=>i.id===row.dataset.id);if(it){editingId=it.id;render();$("name").value=it.name;$("date").value=it.date;$("name").focus();}}
+};
+$("chAll").onclick=()=>{filter="all";render();};
+$("chNear").onclick=()=>{filter="near";render();};
+$("chExp").onclick=()=>{filter="exp";render();};
+(async()=>{
+  let env={};try{env=await np.call("getEnv");}catch(_){}
+  if(env.lang&&I18N[env.lang])L=env.lang;
+  document.documentElement.lang=L;
+  const def=new Date(Date.now()+30*86400000);
+  $("date").value=def.toISOString().slice(0,10);
+  await load();render();
+  setInterval(()=>{render();},60000);
+})();
+</script>
+</body>
+</html>
