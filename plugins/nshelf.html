@@ -1,5 +1,5 @@
 <!--NP-META
-{"id": "nshelf", "version": "1.0.0", "minCore": 1,
+{"id": "nshelf", "version": "1.1.0", "minCore": 1,
  "title": {"zh": "N保质期", "en": "N Shelf", "de": "N Haltbar", "ru": "N Срок", "ko": "N 유통기한", "fr": "N Péremption", "es": "N Caducidad"},
  "desc": {"zh": "记录物品保质期，临期与过期自动提醒", "en": "Track expiry dates with near-due and expired alerts", "de": "Haltbarkeiten verfolgen, mit Frist- und Abgelaufen-Hinweisen", "ru": "Отслеживание сроков годности с напоминаниями", "ko": "유통기한을 기록하고 임박/만료 알림", "fr": "Suivi des dates de péremption avec alertes", "es": "Control de caducidades con avisos"},
  "icon": "<svg viewBox=\"0 0 24 24\"><path d=\"M6 3h12M6 21h12M7 3c0 4 3 5.5 3 9s-3 5-3 9M17 3c0 4-3 5.5-3 9s3 5 3 9\"/></svg>"}
@@ -19,6 +19,8 @@ body{display:flex;flex-direction:column;background:var(--bg,#0A0B0D);color:var(-
 .sf-top .tt svg{width:18px;height:18px;stroke:var(--accent,#D4FF3F)}
 .sf-chip{padding:4px 10px;border-radius:20px;border:1px solid var(--border,#26282E);background:var(--surface,#121316);font-size:11px;font-weight:600;color:var(--muted,#9B9EA7);cursor:pointer;white-space:nowrap}
 .sf-chip.on{color:var(--accent,#D4FF3F);border-color:var(--accent,#D4FF3F);background:var(--accent-dim,rgba(212,255,63,.12))}
+.sf-cloud{display:inline-flex;align-items:center;gap:5px}
+.sf-cloud svg{width:13px;height:13px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .sf-chip b{font-family:var(--font-mono,monospace);margin-left:4px}
 .sf-alert{display:none;margin:10px 14px 0;padding:10px 14px;border-radius:var(--r-md,12px);border:1px solid rgba(255,95,86,.4);background:rgba(255,95,86,.1);color:#ff8f88;font-size:12.5px;font-weight:600;line-height:1.5}
 .sf-alert.on{display:block}
@@ -53,6 +55,7 @@ body{display:flex;flex-direction:column;background:var(--bg,#0A0B0D);color:var(-
 <body>
 <div class="sf-top">
   <div class="tt" id="ttl"><span id="ttIcon"></span><span id="ttTxt"></span></div>
+  <button class="sf-chip sf-cloud" id="cloudBtn" type="button"></button>
   <button class="sf-chip" id="chAll"></button>
   <button class="sf-chip" id="chNear"></button>
   <button class="sf-chip" id="chExp"></button>
@@ -69,13 +72,13 @@ body{display:flex;flex-direction:column;background:var(--bg,#0A0B0D);color:var(-
 "use strict";
 const $=id=>document.getElementById(id);
 const I18N={
-zh:{title:"N保质期",namePh:"物品名称，如：纯牛奶",date:"到期日期",add:"添加",save:"保存",cancel:"取消",empty:"还没有记录<br>在上方添加第一件物品吧",expired:"已过期",today:"今天到期",inDays:"{n} 天后",alert:"有 {e} 件已过期，{n} 件 7 天内到期",allOk:"暂无临期物品，一切安好",all:"全部",near:"临期",exp:"已过期",del:"删除"},
-en:{title:"N Shelf",namePh:"Item name, e.g. Milk",date:"Expiry date",add:"Add",save:"Save",cancel:"Cancel",empty:"Nothing here yet<br>Add your first item above",expired:"Expired",today:"Expires today",inDays:"in {n}d",alert:"{e} expired, {n} expiring within 7 days",allOk:"Nothing expiring soon. All good.",all:"All",near:"Soon",exp:"Expired",del:"Delete"},
-de:{title:"N Haltbar",namePh:"Name, z. B. Milch",date:"Ablaufdatum",add:"Hinzufügen",save:"Speichern",cancel:"Abbrechen",empty:"Noch keine Einträge<br>Oben das erste Item hinzufügen",expired:"Abgelaufen",today:"Läuft heute ab",inDays:"in {n} T",alert:"{e} abgelaufen, {n} läuft in 7 Tagen ab",allOk:"Nichts läuft bald ab.",all:"Alle",near:"Bald",exp:"Abgelaufen",del:"Löschen"},
-ru:{title:"N Срок",namePh:"Название, напр. Молоко",date:"Срок годности",add:"Добавить",save:"Сохранить",cancel:"Отмена",empty:"Пока пусто<br>Добавьте первый пункт выше",expired:"Просрочено",today:"Истекает сегодня",inDays:"через {n} дн",alert:"{e} просрочено, {n} истекает за 7 дней",allOk:"Скоро ничего не истекает.",all:"Все",near:"Скоро",exp:"Просрочено",del:"Удалить"},
-ko:{title:"N 유통기한",namePh:"이름 (예: 우유)",date:"유통기한",add:"추가",save:"저장",cancel:"취소",empty:"아직 기록이 없습니다<br>위에서 첫 항목을 추가하세요",expired:"만료됨",today:"오늘 만료",inDays:"{n}일 후",alert:"{e}개 만료, {n}개 7일 내 만료",allOk:"곧 만료되는 항목이 없습니다",all:"전체",near:"임박",exp:"만료",del:"삭제"},
-fr:{title:"N Péremption",namePh:"Nom, ex : Lait",date:"Date d'expiration",add:"Ajouter",save:"Enregistrer",cancel:"Annuler",empty:"Rien pour le moment<br>Ajoutez un premier article ci-dessus",expired:"Périmé",today:"Périmé aujourd'hui",inDays:"dans {n} j",alert:"{e} périmé(s), {n} sous 7 jours",allOk:"Rien n'expire bientôt.",all:"Tout",near:"Bientôt",exp:"Périmé",del:"Supprimer"},
-es:{title:"N Caducidad",namePh:"Nombre, ej.: Leche",date:"Fecha de caducidad",add:"Añadir",save:"Guardar",cancel:"Cancelar",empty:"Aún no hay nada<br>Añade tu primer artículo arriba",expired:"Caducado",today:"Caduca hoy",inDays:"en {n} d",alert:"{e} caducados, {n} en 7 días",allOk:"Nada caduca pronto.",all:"Todo",near:"Pronto",exp:"Caducado",del:"Eliminar"}
+zh:{syncOff:"同步 GitHub",syncOn:"已同步 GitHub",noGh:"请先在主程序「设置」中配置 GitHub 同步",title:"N保质期",namePh:"物品名称，如：纯牛奶",date:"到期日期",add:"添加",save:"保存",cancel:"取消",empty:"还没有记录<br>在上方添加第一件物品吧",expired:"已过期",today:"今天到期",inDays:"{n} 天后",alert:"有 {e} 件已过期，{n} 件 7 天内到期",allOk:"暂无临期物品，一切安好",all:"全部",near:"临期",exp:"已过期",del:"删除"},
+en:{syncOff:"Sync GitHub",syncOn:"GitHub sync on",noGh:"Configure GitHub sync in Settings first",title:"N Shelf",namePh:"Item name, e.g. Milk",date:"Expiry date",add:"Add",save:"Save",cancel:"Cancel",empty:"Nothing here yet<br>Add your first item above",expired:"Expired",today:"Expires today",inDays:"in {n}d",alert:"{e} expired, {n} expiring within 7 days",allOk:"Nothing expiring soon. All good.",all:"All",near:"Soon",exp:"Expired",del:"Delete"},
+de:{syncOff:"GitHub sync",syncOn:"Sync aktiv",noGh:"Bitte zuerst GitHub-Sync in den Einstellungen konfigurieren",title:"N Haltbar",namePh:"Name, z. B. Milch",date:"Ablaufdatum",add:"Hinzufügen",save:"Speichern",cancel:"Abbrechen",empty:"Noch keine Einträge<br>Oben das erste Item hinzufügen",expired:"Abgelaufen",today:"Läuft heute ab",inDays:"in {n} T",alert:"{e} abgelaufen, {n} läuft in 7 Tagen ab",allOk:"Nichts läuft bald ab.",all:"Alle",near:"Bald",exp:"Abgelaufen",del:"Löschen"},
+ru:{syncOff:"Синхр. GitHub",syncOn:"Синхр. включена",noGh:"Сначала настройте синхронизацию GitHub в настройках",title:"N Срок",namePh:"Название, напр. Молоко",date:"Срок годности",add:"Добавить",save:"Сохранить",cancel:"Отмена",empty:"Пока пусто<br>Добавьте первый пункт выше",expired:"Просрочено",today:"Истекает сегодня",inDays:"через {n} дн",alert:"{e} просрочено, {n} истекает за 7 дней",allOk:"Скоро ничего не истекает.",all:"Все",near:"Скоро",exp:"Просрочено",del:"Удалить"},
+ko:{syncOff:"GitHub 동기화",syncOn:"동기화 켜짐",noGh:"먼저 설정에서 GitHub 동기화를 구성하세요",title:"N 유통기한",namePh:"이름 (예: 우유)",date:"유통기한",add:"추가",save:"저장",cancel:"취소",empty:"아직 기록이 없습니다<br>위에서 첫 항목을 추가하세요",expired:"만료됨",today:"오늘 만료",inDays:"{n}일 후",alert:"{e}개 만료, {n}개 7일 내 만료",allOk:"곧 만료되는 항목이 없습니다",all:"전체",near:"임박",exp:"만료",del:"삭제"},
+fr:{syncOff:"Sync GitHub",syncOn:"Sync activee",noGh:"Configurez la synchro GitHub dans Reglages d abord",title:"N Péremption",namePh:"Nom, ex : Lait",date:"Date d'expiration",add:"Ajouter",save:"Enregistrer",cancel:"Annuler",empty:"Rien pour le moment<br>Ajoutez un premier article ci-dessus",expired:"Périmé",today:"Périmé aujourd'hui",inDays:"dans {n} j",alert:"{e} périmé(s), {n} sous 7 jours",allOk:"Rien n'expire bientôt.",all:"Tout",near:"Bientôt",exp:"Périmé",del:"Supprimer"},
+es:{syncOff:"Sincronizar GitHub",syncOn:"Sincronizacion activa",noGh:"Primero configura la sincronizacion GitHub en Ajustes",title:"N Caducidad",namePh:"Nombre, ej.: Leche",date:"Fecha de caducidad",add:"Añadir",save:"Guardar",cancel:"Cancelar",empty:"Aún no hay nada<br>Añade tu primer artículo arriba",expired:"Caducado",today:"Caduca hoy",inDays:"en {n} d",alert:"{e} caducados, {n} en 7 días",allOk:"Nada caduca pronto.",all:"Todo",near:"Pronto",exp:"Caducado",del:"Eliminar"}
 };
 let L="zh",items=[],filter="all",editingId=null;
 const ICON='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12M6 21h12M7 3c0 4 3 5.5 3 9s-3 5-3 9M17 3c0 4-3 5.5-3 9s3 5 3 9"/></svg>';
@@ -84,7 +87,63 @@ const tf=(k,v)=>String(T()[k]||k).replace("{n}",v.n!=null?v.n:"").replace("{e}",
 const T=()=>I18N[L]||I18N.zh;
 function daysLeft(d){const t=new Date();t.setHours(0,0,0,0);const x=new Date(d+"T00:00:00");return Math.round((x-t)/86400000);}
 function clsOf(dl){return dl<0?"exp":dl<=7?"near":dl<=30?"soon":"ok";}
-function save(){return np.call("storeSet",{key:"items",value:items}).catch(()=>{});}
+let GH=null,syncOn=false;
+const CLOUD=()=>drivePrefix()+"nshelf/items.json";
+function drivePrefix(){return GH?(GH.root?GH.root+"/drive/":"drive/"):null;}
+async function gj(path,method,body){const r=await np.call("ghFetch",{path:path,method:method,body:body});return r.data;}
+async function driveRead(path){
+  const j=await gj("/repos/"+GH.repo+"/contents/"+encodeURI(path)+"?ref="+encodeURIComponent(GH.branch));
+  if(!j||!j.content)throw new Error("404");
+  return {b64:j.content.replace(/\s/g,""),sha:j.sha};
+}
+async function driveWrite(path,b64,msg){
+  let sha=null;
+  try{const cur=await gj("/repos/"+GH.repo+"/contents/"+encodeURI(path)+"?ref="+encodeURIComponent(GH.branch));if(cur&&cur.sha)sha=cur.sha;}catch(_){}
+  const body={message:msg||("nshelf: "+path),content:b64,branch:GH.branch};
+  if(sha)body.sha=sha;
+  await gj("/repos/"+GH.repo+"/contents/"+encodeURI(path),"PUT",body);
+}
+function u8ToB64(u8){let bin="",CH=0x8000;for(let i=0;i<u8.length;i+=CH)bin+=String.fromCharCode.apply(null,u8.subarray(i,i+CH));return btoa(bin);}
+function b64ToU8(b){const s=atob(b);const u=new Uint8Array(s.length);for(let i=0;i<s.length;i++)u[i]=s.charCodeAt(i);return u;}
+async function cloudPull(){
+  try{const r=await driveRead(CLOUD());const arr=JSON.parse(new TextDecoder().decode(b64ToU8(r.b64)));return Array.isArray(arr)?arr:null;}catch(_){return null;}
+}
+async function cloudPush(){
+  if(!GH)return;
+  const b64=u8ToB64(new TextEncoder().encode(JSON.stringify(items)));
+  await driveWrite(CLOUD(),b64,"nshelf: items");
+}
+function merge(remote){
+  let changed=false;const map={};
+  items.forEach(i=>{map[i.id]=i;});
+  remote.forEach(r=>{const loc=map[r.id];
+    if(!loc){items.push(r);map[r.id]=r;changed=true;}
+    else if((r.updatedAt||0)>(loc.updatedAt||0)){Object.assign(loc,r);changed=true;}});
+  return changed;
+}
+function save(){
+  const p=np.call("storeSet",{key:"items",value:items}).catch(()=>{});
+  if(syncOn&&GH)p.then(()=>cloudPush()).catch(()=>{});
+  return p;
+}
+function setSyncUI(){
+  const b=$("cloudBtn");
+  b.classList.toggle("on",syncOn);
+  b.innerHTML='<svg viewBox="0 0 24 24"><path d="M7 18a4.5 4.5 0 0 1 .9-8.9 5.5 5.5 0 0 1 10.7 1.6A4 4 0 0 1 18 18Z"/><path d="M12 11v6m0-6-2.2 2.2M12 11l2.2 2.2"/></svg><span>'+esc(syncOn?T().syncOn:T().syncOff)+"</span>";
+  b.title=syncOn?T().syncOn:T().syncOff;
+}
+async function setSync(on){
+  if(on&&!GH){try{await np.call("toast",{msg:T().noGh,error:true});}catch(_){}return;}
+  syncOn=on;setSyncUI();
+  np.call("storeSet",{key:"sync",value:on?1:0}).catch(()=>{});
+  if(on){
+    const remote=await cloudPull();
+    let changed=false;
+    if(remote&&remote.length)changed=merge(remote);
+    if(changed||!remote)await save();
+    render();
+  }
+}
 async function load(){
   try{const v=await np.call("storeGet",{key:"items"});const j=typeof v==="string"?JSON.parse(v):v;if(Array.isArray(j))items=j;}catch(_){}
 }
@@ -125,12 +184,13 @@ function render(){
   list.innerHTML=html||'<div class="sf-empty">—</div>';
   badgeAndAlert();
 }
+$("cloudBtn").onclick=()=>setSync(!syncOn);
 $("form").onsubmit=e=>{
   e.preventDefault();
   const name=$("name").value.trim(),date=$("date").value;
   if(!name||!date)return;
-  if(editingId){const it=items.find(x=>x.id===editingId);if(it){it.name=name;it.date=date;}}
-  else items.push({id:Date.now()+"_"+Math.floor(Math.random()*1e4),name:name,date:date});
+  if(editingId){const it=items.find(x=>x.id===editingId);if(it){it.name=name;it.date=date;it.updatedAt=Date.now();}}
+  else items.push({id:Date.now()+"_"+Math.floor(Math.random()*1e4),name:name,date:date,updatedAt:Date.now()});
   editingId=null;$("name").value="";$("date").value="";
   save();render();
 };
@@ -147,10 +207,18 @@ $("chExp").onclick=()=>{filter="exp";render();};
 (async()=>{
   let env={};try{env=await np.call("getEnv");}catch(_){}
   if(env.lang&&I18N[env.lang])L=env.lang;
+  GH=env.gh||null;
   document.documentElement.lang=L;
   const def=new Date(Date.now()+30*86400000);
   $("date").value=def.toISOString().slice(0,10);
-  await load();render();
+  await load();
+  try{const f=await np.call("storeGet",{key:"sync"});syncOn=(f===1||f==="1"||f==='"1"')&&!!GH;}catch(_){}
+  if(syncOn){
+    const remote=await cloudPull();
+    if(remote&&remote.length&&merge(remote))await save();
+  }
+  setSyncUI();
+  render();
   setInterval(()=>{render();},60000);
 })();
 </script>
