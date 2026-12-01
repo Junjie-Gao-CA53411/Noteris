@@ -69,6 +69,7 @@ Plugins are standalone single HTML files. Once installed, they appear in the nav
 ---
 
 <h4 id="Chinese">中文</h4>
+
 # Noteris
 
 一个**单 HTML 文件**的个人工作台。无需安装、无需账号、无需联网 —— 双击打开就能用，所有数据只存在你自己的浏览器里。
