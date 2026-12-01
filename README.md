@@ -1,3 +1,6 @@
+<img type="png" src="./Noteris-BG.png">
+
+
 <div align="center">
     <a href="#English"><img src="https://img.shields.io/badge/English-blue" alt="English"></a>
     <a href="#Chinese"><img src="https://img.shields.io/badge/Chinese-red" alt="Chinese"></a>
