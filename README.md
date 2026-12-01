@@ -1,4 +1,4 @@
-<img type="png" src="./Noteris-BG.png" width=640 margin="auto">
+<img type="png" src="./Noteris-BG.png">
 
 
 <div align="center">
