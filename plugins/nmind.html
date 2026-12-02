@@ -1,5 +1,5 @@
 <!--NP-META
-{"id": "nmind", "version": "1.0.0", "minCore": 1,
+{"id": "nmind", "version": "1.1.0", "minCore": 1,
  "title": {"zh": "N思维导图", "en": "N Mind", "de": "N Mindmap", "ru": "N Майнд", "ko": "N 마인드맵", "fr": "N Mindmap", "es": "N Mente"},
  "desc": {"zh": "思维导图：多画布、拖拽调整结构、折叠、优先级、导出 PNG/Markdown", "en": "Mind map: multi-sheet, drag restructure, collapse, priorities, PNG/Markdown export", "de": "Mindmap: mehrere Blätter, Drag-Restrukturierung, Zusammenklappen, Prioritäten, PNG/Markdown-Export", "ru": "Майнд-карта: несколько листов, перетаскивание, сворачивание, приоритеты, экспорт PNG/Markdown", "ko": "마인드맵: 멀티 시트, 드래그 구조 변경, 접기, 우선순위, PNG/Markdown 낳져", "fr": "Mind map : multi-feuilles, glisser-déposer, replier, priorités, export PNG/Markdown", "es": "Mapa mental: multi-hoja, arrastrar, plegar, prioridades, exportar PNG/Markdown"},
  "icon": "<svg viewBox=\"0 0 24 24\"><circle cx=\"12\" cy=\"12\" r=\"2.6\"/><circle cx=\"19\" cy=\"6\" r=\"2\"/><circle cx=\"19\" cy=\"18\" r=\"2\"/><circle cx=\"5\" cy=\"9\" r=\"2\"/><circle cx=\"5\" cy=\"17\" r=\"2\"/><path d=\"M13.8 10.8 17.3 7.2M13.8 13.2l3.5 3.6M9.5 11 6.8 9.5M9.5 13.6l-2.7 2.1\"/></svg>"}
@@ -16,7 +16,8 @@ html,body{height:100%}
 body{display:flex;flex-direction:column;background:var(--bg,#0A0B0D);color:var(--text,#EDEEF0);font-family:var(--font-display,system-ui);overflow:hidden;color-scheme:dark}
 svg.ic{width:15px;height:15px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;display:block}
 #top{border-bottom:1px solid var(--border-soft,#1E2025);background:var(--surface,#121316);flex:0 0 auto}
-#tabsrow{display:flex;align-items:center;gap:4px;padding:6px 8px 0;overflow-x:auto;scrollbar-width:none}
+#tabsrow{display:flex;align-items:center;gap:4px;padding:6px 8px 0;overflow-x:auto;overflow-y:hidden;scrollbar-width:thin}
+#tabs{display:flex;align-items:center;gap:4px;min-width:0;flex:0 1 auto}
 #tabsrow::-webkit-scrollbar{display:none}
 .tab{flex:0 0 auto;display:flex;align-items:center;gap:6px;padding:5px 10px;border:1px solid transparent;border-bottom:none;border-radius:8px 8px 0 0;font-size:12px;color:var(--muted,#9B9EA7);cursor:pointer;white-space:nowrap;max-width:150px}
 .tab span{overflow:hidden;text-overflow:ellipsis}
@@ -35,6 +36,8 @@ svg.ic{width:15px;height:15px;stroke:currentColor;fill:none;stroke-width:1.8;str
 .sep{width:1px;height:16px;background:var(--border,#26282E);margin:0 5px;flex:0 0 auto}
 #zlab{font-size:11px;color:var(--muted,#9B9EA7);min-width:38px;text-align:center;font-variant-numeric:tabular-nums}
 #themeSel{height:28px;border-radius:7px;border:1px solid var(--border,#26282E);background:var(--surface,#121316);color:var(--muted,#9B9EA7);font-size:11px;padding:0 6px;cursor:pointer;outline:none}
+.sf-syncbtn.gap{gap:5px}
+#cloudBtn.on{color:var(--accent,#D4FF3F)}
 #view{flex:1;min-height:0;position:relative;overflow:hidden;cursor:grab;background:radial-gradient(circle at 1px 1px,var(--border-soft,#1E2025) 1px,transparent 0);background-size:26px 26px}
 #view.grabbing{cursor:grabbing}
 #stage{position:absolute;left:0;top:0;width:1px;height:1px;transform-origin:0 0}
@@ -102,6 +105,8 @@ svg.ic{width:15px;height:15px;stroke:currentColor;fill:none;stroke-width:1.8;str
     <select id="themeSel"></select>
     <button class="tb" id="bExp" title=""><svg class="ic" viewBox="0 0 24 24"><path d="M12 4v10m0 0 4-4m-4 4-4-4"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg></button>
     <button class="tb" id="bImp" title=""><svg class="ic" viewBox="0 0 24 24"><path d="M12 14V4m0 0 4 4m-4-4L8 8"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg></button>
+    <div class="sep"></div>
+    <button class="tb sf-syncbtn" id="cloudBtn" title=""><svg class="ic" viewBox="0 0 24 24"><path d="M7 18a4.5 4.5 0 0 1 .9-8.9 5.5 5.5 0 0 1 10.7 1.6A4 4 0 0 1 18 18Z"/><path d="M12 11v6m0-6-2.2 2.2M12 11l2.2 2.2"/></svg><span id="cloudLbl"></span></button>
   </div>
 </div>
 <div id="view">
@@ -119,13 +124,13 @@ svg.ic{width:15px;height:15px;stroke:currentColor;fill:none;stroke-width:1.8;str
 const $=id=>document.getElementById(id);
 /* ================= I18N ================= */
 const I18N={
-zh:{child:"添加子主题 (Tab)",sib:"添加同级主题 (Enter)",del:"删除 (Del)",prio:"优先级",mark:"标记",fold:"折叠/展开",undo:"撤销 (Ctrl+Z)",redo:"重做 (Ctrl+Y)",zin:"放大",zout:"缩小",fit:"适应画布",theme:"结构主题",exp:"导出",imp:"导入",newSheet:"新建画布",renameSheet:"重命名画布",delSheet:"删除画布",confirmDel:"确定删除该节点及其全部子主题？",confirmSheet:"删除这个画布？",clear:"清除",png:"导出 PNG 图片",md:"导出 Markdown",json:"导出 JSON",central:"中心主题",topic:"分支主题",hint:"双击编辑 · Tab 子主题 · Enter 同级 · 拖拽调整结构",imported:"导入完成",readErr:"无法识别文件格式",sheetDef:"思维导图"},
-en:{child:"Add subtopic (Tab)",sib:"Add sibling (Enter)",del:"Delete (Del)",prio:"Priority",mark:"Marker",fold:"Fold/Unfold",undo:"Undo (Ctrl+Z)",redo:"Redo (Ctrl+Y)",zin:"Zoom in",zout:"Zoom out",fit:"Fit canvas",theme:"Structure theme",exp:"Export",imp:"Import",newSheet:"New sheet",renameSheet:"Rename sheet",delSheet:"Delete sheet",confirmDel:"Delete this topic and all its subtopics?",confirmSheet:"Delete this sheet?",clear:"Clear",png:"Export as PNG",md:"Export as Markdown",json:"Export as JSON",central:"Central Topic",topic:"Main Topic",hint:"Double-click to edit · Tab child · Enter sibling · Drag to restructure",imported:"Import finished",readErr:"Unrecognized file format",sheetDef:"Mind map"},
-de:{child:"Unterthema (Tab)",sib:"Geschwister (Enter)",del:"Löschen (Entf)",prio:"Priorität",mark:"Marker",fold:"Ein-/Ausklappen",undo:"Rückgängig (Strg+Z)",redo:"Wiederholen (Strg+Y)",zin:"Vergrößern",zout:"Verkleinern",fit:"Einpassen",theme:"Strukturtheme",exp:"Exportieren",imp:"Importieren",newSheet:"Neues Blatt",renameSheet:"Blatt umbenennen",delSheet:"Blatt löschen",confirmDel:"Dieses Thema mit allen Unterthemen löschen?",confirmSheet:"Dieses Blatt löschen?",clear:"Entfernen",png:"Als PNG exportieren",md:"Als Markdown exportieren",json:"Als JSON exportieren",central:"Zentrales Thema",topic:"Hauptthema",hint:"Doppelklick zum Bearbeiten · Tab Unterthema · Enter Geschwister · Ziehen zum Umstrukturieren",imported:"Import abgeschlossen",readErr:"Format nicht erkannt",sheetDef:"Mindmap"},
-ru:{child:"Дочерняя тема (Tab)",sib:"Соседняя тема (Enter)",del:"Удалить (Del)",prio:"Приоритет",mark:"Метка",fold:"Свернуть/развернуть",undo:"Отмена (Ctrl+Z)",redo:"Повтор (Ctrl+Y)",zin:"Приблизить",zout:"Отдалить",fit:"Вписать",theme:"Тема структуры",exp:"Экспорт",imp:"Импорт",newSheet:"Новый лист",renameSheet:"Переименовать лист",delSheet:"Удалить лист",confirmDel:"Удалить эту тему и все подтемы?",confirmSheet:"Удалить этот лист?",clear:"Убрать",png:"Экспорт PNG",md:"Экспорт Markdown",json:"Экспорт JSON",central:"Центральная тема",topic:"Главная тема",hint:"Двойной клик — правка · Tab — дочерняя · Enter — соседняя · Перетаскивайте для изменения структуры",imported:"Импорт завершён",readErr:"Формат не распознан",sheetDef:"Майнд-карта"},
-ko:{child:"하위 주제 추가 (Tab)",sib:"형제 주제 추가 (Enter)",del:"삭제 (Del)",prio:"우선순위",mark:"표식",fold:"접기/펼치기",undo:"실행 취소 (Ctrl+Z)",redo:"다시 실행 (Ctrl+Y)",zin:"확대",zout:"축소",fit:"캔버스 맞춤",theme:"구조 테마",exp:"낳져",imp:"가져오기",newSheet:"새 시트",renameSheet:"시트 이름 바꾸기",delSheet:"시트 삭제",confirmDel:"이 주제와 모든 하위 주제를 삭제할까요?",confirmSheet:"이 시트를 삭제할까요?",clear:"지우기",png:"PNG로 낳져",md:"Markdown으로 낳져",json:"JSON으로 낳져",central:"중심 주제",topic:"주요 주제",hint:"더블클릭: 편집 · Tab: 하위 · Enter: 형제 · 드래그로 구조 변경",imported:"가져오기 완료",readErr:"파일 형식을 인식할 수 없음",sheetDef:"마인드맵"},
-fr:{child:"Ajouter sous-thème (Tab)",sib:"Ajouter voisin (Entrée)",del:"Supprimer (Suppr)",prio:"Priorité",mark:"Marqueur",fold:"Replier/Déplier",undo:"Annuler (Ctrl+Z)",redo:"Rétablir (Ctrl+Y)",zin:"Zoomer",zout:"Dézoomer",fit:"Ajuster",theme:"Thème de structure",exp:"Exporter",imp:"Importer",newSheet:"Nouvelle feuille",renameSheet:"Renommer la feuille",delSheet:"Supprimer la feuille",confirmDel:"Supprimer ce thème et tous ses sous-thèmes ?",confirmSheet:"Supprimer cette feuille ?",clear:"Effacer",png:"Exporter en PNG",md:"Exporter en Markdown",json:"Exporter en JSON",central:"Thème central",topic:"Thème principal",hint:"Double-clic pour modifier · Tab sous-thème · Entrée voisin · Glisser pour restructurer",imported:"Import terminé",readErr:"Format non reconnu",sheetDef:"Mind map"},
-es:{child:"Añadir subtema (Tab)",sib:"Añadir hermano (Enter)",del:"Eliminar (Supr)",prio:"Prioridad",mark:"Marcador",fold:"Plegar/Desplegar",undo:"Deshacer (Ctrl+Z)",redo:"Rehacer (Ctrl+Y)",zin:"Acercar",zout:"Alejar",fit:"Ajustar lienzo",theme:"Tema de estructura",exp:"Exportar",imp:"Importar",newSheet:"Nueva hoja",renameSheet:"Renombrar hoja",delSheet:"Eliminar hoja",confirmDel:"¿Eliminar este tema y todos sus subtemas?",confirmSheet:"¿Eliminar esta hoja?",clear:"Quitar",png:"Exportar como PNG",md:"Exportar como Markdown",json:"Exportar como JSON",central:"Tema central",topic:"Tema principal",hint:"Doble clic para editar · Tab subtema · Enter hermano · Arrastra para reestructurar",imported:"Importación completada",readErr:"Formato no reconocido",sheetDef:"Mapa mental"}
+zh:{child:"添加子主题 (Tab)",sib:"添加同级主题 (Enter)",del:"删除 (Del)",prio:"优先级",mark:"标记",fold:"折叠/展开",undo:"撤销 (Ctrl+Z)",redo:"重做 (Ctrl+Y)",zin:"放大",zout:"缩小",fit:"适应画布",theme:"结构主题",exp:"导出",imp:"导入",newSheet:"新建画布",renameSheet:"重命名画布",delSheet:"删除画布",confirmDel:"确定删除该节点及其全部子主题？",confirmSheet:"删除这个画布？",clear:"清除",png:"导出 PNG 图片",md:"导出 Markdown",json:"导出 JSON",central:"中心主题",topic:"分支主题",hint:"双击编辑 · Tab 子主题 · Enter 同级 · 拖拽调整结构",imported:"导入完成",readErr:"无法识别文件格式",sheetDef:"思维导图",syncOff:"同步 GitHub",syncOn:"已同步 GitHub",noGh:"请先在主程序「设置」中配置 GitHub 同步"},
+en:{child:"Add subtopic (Tab)",sib:"Add sibling (Enter)",del:"Delete (Del)",prio:"Priority",mark:"Marker",fold:"Fold/Unfold",undo:"Undo (Ctrl+Z)",redo:"Redo (Ctrl+Y)",zin:"Zoom in",zout:"Zoom out",fit:"Fit canvas",theme:"Structure theme",exp:"Export",imp:"Import",newSheet:"New sheet",renameSheet:"Rename sheet",delSheet:"Delete sheet",confirmDel:"Delete this topic and all its subtopics?",confirmSheet:"Delete this sheet?",clear:"Clear",png:"Export as PNG",md:"Export as Markdown",json:"Export as JSON",central:"Central Topic",topic:"Main Topic",hint:"Double-click to edit · Tab child · Enter sibling · Drag to restructure",imported:"Import finished",readErr:"Unrecognized file format",sheetDef:"Mind map",syncOff:"Sync GitHub",syncOn:"GitHub sync on",noGh:"Configure GitHub sync in Settings first"},
+de:{child:"Unterthema (Tab)",sib:"Geschwister (Enter)",del:"Löschen (Entf)",prio:"Priorität",mark:"Marker",fold:"Ein-/Ausklappen",undo:"Rückgängig (Strg+Z)",redo:"Wiederholen (Strg+Y)",zin:"Vergrößern",zout:"Verkleinern",fit:"Einpassen",theme:"Strukturtheme",exp:"Exportieren",imp:"Importieren",newSheet:"Neues Blatt",renameSheet:"Blatt umbenennen",delSheet:"Blatt löschen",confirmDel:"Dieses Thema mit allen Unterthemen löschen?",confirmSheet:"Dieses Blatt löschen?",clear:"Entfernen",png:"Als PNG exportieren",md:"Als Markdown exportieren",json:"Als JSON exportieren",central:"Zentrales Thema",topic:"Hauptthema",hint:"Doppelklick zum Bearbeiten · Tab Unterthema · Enter Geschwister · Ziehen zum Umstrukturieren",imported:"Import abgeschlossen",readErr:"Format nicht erkannt",sheetDef:"Mindmap",syncOff:"GitHub sync",syncOn:"Sync aktiv",noGh:"Bitte zuerst GitHub-Sync in den Einstellungen konfigurieren"},
+ru:{child:"Дочерняя тема (Tab)",sib:"Соседняя тема (Enter)",del:"Удалить (Del)",prio:"Приоритет",mark:"Метка",fold:"Свернуть/развернуть",undo:"Отмена (Ctrl+Z)",redo:"Повтор (Ctrl+Y)",zin:"Приблизить",zout:"Отдалить",fit:"Вписать",theme:"Тема структуры",exp:"Экспорт",imp:"Импорт",newSheet:"Новый лист",renameSheet:"Переименовать лист",delSheet:"Удалить лист",confirmDel:"Удалить эту тему и все подтемы?",confirmSheet:"Удалить этот лист?",clear:"Убрать",png:"Экспорт PNG",md:"Экспорт Markdown",json:"Экспорт JSON",central:"Центральная тема",topic:"Главная тема",hint:"Двойной клик — правка · Tab — дочерняя · Enter — соседняя · Перетаскивайте для изменения структуры",imported:"Импорт завершён",readErr:"Формат не распознан",sheetDef:"Майнд-карта",syncOff:"Синхр. GitHub",syncOn:"Синхр. включена",noGh:"Сначала настройте синхронизацию GitHub в настройках"},
+ko:{child:"하위 주제 추가 (Tab)",sib:"형제 주제 추가 (Enter)",del:"삭제 (Del)",prio:"우선순위",mark:"표식",fold:"접기/펼치기",undo:"실행 취소 (Ctrl+Z)",redo:"다시 실행 (Ctrl+Y)",zin:"확대",zout:"축소",fit:"캔버스 맞춤",theme:"구조 테마",exp:"낳져",imp:"가져오기",newSheet:"새 시트",renameSheet:"시트 이름 바꾸기",delSheet:"시트 삭제",confirmDel:"이 주제와 모든 하위 주제를 삭제할까요?",confirmSheet:"이 시트를 삭제할까요?",clear:"지우기",png:"PNG로 낳져",md:"Markdown으로 낳져",json:"JSON으로 낳져",central:"중심 주제",topic:"주요 주제",hint:"더블클릭: 편집 · Tab: 하위 · Enter: 형제 · 드래그로 구조 변경",imported:"가져오기 완료",readErr:"파일 형식을 인식할 수 없음",sheetDef:"마인드맵",syncOff:"GitHub 동기화",syncOn:"동기화 켜짐",noGh:"먼저 설정에서 GitHub 동기화를 구성하세요"},
+fr:{child:"Ajouter sous-thème (Tab)",sib:"Ajouter voisin (Entrée)",del:"Supprimer (Suppr)",prio:"Priorité",mark:"Marqueur",fold:"Replier/Déplier",undo:"Annuler (Ctrl+Z)",redo:"Rétablir (Ctrl+Y)",zin:"Zoomer",zout:"Dézoomer",fit:"Ajuster",theme:"Thème de structure",exp:"Exporter",imp:"Importer",newSheet:"Nouvelle feuille",renameSheet:"Renommer la feuille",delSheet:"Supprimer la feuille",confirmDel:"Supprimer ce thème et tous ses sous-thèmes ?",confirmSheet:"Supprimer cette feuille ?",clear:"Effacer",png:"Exporter en PNG",md:"Exporter en Markdown",json:"Exporter en JSON",central:"Thème central",topic:"Thème principal",hint:"Double-clic pour modifier · Tab sous-thème · Entrée voisin · Glisser pour restructurer",imported:"Import terminé",readErr:"Format non reconnu",sheetDef:"Mind map",syncOff:"Sync GitHub",syncOn:"Sync activee",noGh:"Configurez la synchro GitHub dans Reglages d abord"},
+es:{child:"Añadir subtema (Tab)",sib:"Añadir hermano (Enter)",del:"Eliminar (Supr)",prio:"Prioridad",mark:"Marcador",fold:"Plegar/Desplegar",undo:"Deshacer (Ctrl+Z)",redo:"Rehacer (Ctrl+Y)",zin:"Acercar",zout:"Alejar",fit:"Ajustar lienzo",theme:"Tema de estructura",exp:"Exportar",imp:"Importar",newSheet:"Nueva hoja",renameSheet:"Renombrar hoja",delSheet:"Eliminar hoja",confirmDel:"¿Eliminar este tema y todos sus subtemas?",confirmSheet:"¿Eliminar esta hoja?",clear:"Quitar",png:"Exportar como PNG",md:"Exportar como Markdown",json:"Exportar como JSON",central:"Tema central",topic:"Tema principal",hint:"Doble clic para editar · Tab subtema · Enter hermano · Arrastra para reestructurar",imported:"Importación completada",readErr:"Formato no reconocido",sheetDef:"Mapa mental",syncOff:"Sincronizar GitHub",syncOn:"Sincronizacion activa",noGh:"Primero configura la sincronizacion GitHub en Ajustes"}
 };
 let L="zh";
 const T=()=>I18N[L]||I18N.zh;
@@ -285,7 +290,81 @@ function renderThemeSel(){
 }
 /* ================= UNDO / SAVE ================= */
 let saveTm=null;
-function save(){clearTimeout(saveTm);saveTm=setTimeout(()=>{np.call("storeSet",{key:"doc",value:doc}).catch(()=>{});},250);}
+function save(){
+  clearTimeout(saveTm);
+  const idx=doc.cur;
+  saveTm=setTimeout(()=>{
+    doc.updatedAt=Date.now();
+    if(doc.sheets[idx])doc.sheets[idx].updatedAt=Date.now();
+    const p=np.call("storeSet",{key:"doc",value:doc}).catch(()=>{});
+    if(syncOn&&GH)p.then(()=>cloudPush()).catch(()=>{});
+  },250);
+}
+/* ================= GITHUB SYNC ================= */
+let GH=null,syncOn=false;
+const CLOUD=()=>drivePrefix()+"nmind/doc.json";
+function drivePrefix(){return GH?(GH.root?GH.root+"/drive/":"drive/"):null;}
+async function gj(path,method,body){const r=await np.call("ghFetch",{path:path,method:method,body:body});return r.data;}
+function u8ToB64(u8){let s="";for(let i=0;i<u8.length;i+=0x8000)s+=String.fromCharCode.apply(null,u8.subarray(i,i+0x8000));return btoa(s);}
+function b64ToU8(b){b=String(b||"").replace(/\s/g,"");b+="=".repeat((4-b.length%4)%4);const bin=atob(b);const u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);return u;}
+async function driveRead(path){
+  const g=await gj("/repos/"+GH.repo+"/contents/"+path+"?ref="+encodeURIComponent(GH.branch),"GET");
+  if(!g||!g.content)return null;
+  return{b64:g.content,sha:g.sha};
+}
+async function driveWrite(path,b64,msg){
+  let sha=null;
+  try{const g=await gj("/repos/"+GH.repo+"/contents/"+path+"?ref="+encodeURIComponent(GH.branch),"GET");if(g&&g.sha)sha=g.sha;}catch(_){}
+  const body={message:msg,content:b64,branch:GH.branch};
+  if(sha)body.sha=sha;
+  await gj("/repos/"+GH.repo+"/contents/"+path,"PUT",body);
+}
+async function cloudPull(){
+  try{
+    const r=await driveRead(CLOUD());
+    if(!r)return null;
+    const d=JSON.parse(new TextDecoder().decode(b64ToU8(r.b64)));
+    return(d&&d.app==="nmind"&&Array.isArray(d.sheets))?d:null;
+  }catch(_){return null;}
+}
+async function cloudPush(){
+  if(!GH)return;
+  const payload={app:"nmind",v:1,updatedAt:Date.now(),cur:doc.cur,sheets:doc.sheets};
+  await driveWrite(CLOUD(),u8ToB64(new TextEncoder().encode(JSON.stringify(payload))),"nmind: doc");
+}
+function mergeRemote(remote){
+  let changed=false;
+  const map={};
+  doc.sheets.forEach(s=>{map[s.id]=s;});
+  remote.sheets.forEach(rs=>{
+    if(!rs.id||!rs.root)return;
+    const loc=map[rs.id];
+    if(!loc){doc.sheets.push(normSheet(rs));map[rs.id]=doc.sheets[doc.sheets.length-1];changed=true;}
+    else if((rs.updatedAt||0)>(loc.updatedAt||0)){const keep=loc.id;Object.assign(loc,normSheet(rs));loc.id=keep;changed=true;}
+  });
+  if(remote.cur!=null&&changed)doc.cur=Math.min(Math.max(0,+remote.cur||0),doc.sheets.length-1);
+  return changed;
+}
+function normSheet(s){
+  return{id:s.id||nid(),name:String(s.name||T().sheetDef).slice(0,30),theme:THEMES.some(x=>x.id===s.theme)?s.theme:"classic",root:normNode(s.root),updatedAt:+s.updatedAt||0};
+}
+function setSyncUI(){
+  const b=$("cloudBtn");
+  b.classList.toggle("on",syncOn);
+  b.classList.toggle("gap",true);
+  $("cloudLbl").textContent=syncOn?T().syncOn:T().syncOff;
+  b.title=syncOn?T().syncOn:T().syncOff;
+}
+async function setSync(on){
+  if(on&&!GH){try{await np.call("toast",{msg:T().noGh,isErr:true});}catch(_){}return;}
+  syncOn=on;setSyncUI();
+  np.call("storeSet",{key:"sync",value:on?1:0}).catch(()=>{});
+  if(on){
+    const remote=await cloudPull();
+    if(remote&&mergeRemote(remote)){undos=[];redos=[];sel=root().id;render();renderThemeSel();}
+    await save();
+  }
+}
 function snap(){undos.push(JSON.stringify(doc.sheets[doc.cur]));if(undos.length>60)undos.shift();redos.length=0;}
 function undo(){if(!undos.length)return;redos.push(JSON.stringify(doc.sheets[doc.cur]));doc.sheets[doc.cur]=JSON.parse(undos.pop());sel=null;render();renderThemeSel();save();}
 function redo(){if(!redos.length)return;undos.push(JSON.stringify(doc.sheets[doc.cur]));doc.sheets[doc.cur]=JSON.parse(redos.pop());sel=null;render();renderThemeSel();save();}
@@ -434,8 +513,11 @@ editor.addEventListener("keydown",e=>{
   else if(e.key==="Escape"||e.key==="Tab"){editId=null;editor.style.display="none";}
 });
 editor.addEventListener("blur",()=>commitEdit());
-view.addEventListener("keydown",e=>{
+document.addEventListener("keydown",e=>{
   if(editId!=null)return;
+  const tag=(e.target&&e.target.tagName)||"";
+  if(/^(INPUT|TEXTAREA|SELECT)$/.test(tag))return;
+  if(e.target&&e.target.isContentEditable)return;
   const k=e.key;
   if(k==="Tab"){e.preventDefault();addChild();}
   else if(k==="Enter"){e.preventDefault();addSibling();}
@@ -448,6 +530,16 @@ view.addEventListener("keydown",e=>{
 });
 function moveSel(dir){
   const cur=LAY.pos[sel];if(!cur)return;
+  const curNode=findNode(sel).n;
+  /* structural priority: right -> first visible child; left -> parent */
+  if(dir==="right"&&curNode){
+    const kid=curNode.c.find(c=>!c.f&&LAY.pos[c.id]);
+    if(kid){sel=kid.id;render();return;}
+  }
+  if(dir==="left"){
+    const f=findNode(sel);
+    if(f&&f.par&&LAY.pos[f.par.id]){sel=f.par.id;render();return;}
+  }
   let best=null,bd=1e9;
   for(const id in LAY.pos){
     if(id===sel)continue;
@@ -507,6 +599,7 @@ $("bExp").onclick=e=>{
   menu.querySelectorAll("button").forEach(b=>b.onclick=()=>{menu.classList.remove("on");doExport(b.dataset.x);});
 };
 $("bImp").onclick=()=>$("imp").click();
+$("cloudBtn").onclick=e=>{e.stopPropagation();setSync(!syncOn);};
 /* ================= TABS ================= */
 $("tabs").addEventListener("click",e=>{
   const del=e.target.dataset.del;
@@ -522,7 +615,7 @@ $("tabs").addEventListener("click",e=>{
     return;
   }
   const tb=e.target.closest("[data-tab]");
-  if(tb){doc.cur=+tb.dataset.tab;sel=null;undos=[];redos=[];render();renderThemeSel();save();}
+  if(tb){save();doc.cur=+tb.dataset.tab;sel=null;undos=[];redos=[];render();renderThemeSel();save();}
 });
 $("tabs").addEventListener("dblclick",e=>{
   const tb=e.target.closest("[data-tab]");if(!tb)return;
@@ -711,6 +804,7 @@ function toast(msg,isErr){
   let env={};try{env=await np.call("getEnv");}catch(_){}
   if(env.lang&&I18N[env.lang])L=env.lang;
   document.documentElement.lang=L;
+  GH=env.gh||null;
   const h=T();
   $("bChild").title=h.child;$("bSib").title=h.sib;$("bDel").title=h.del;
   $("bPrio").title=h.prio;$("bMark").title=h.mark;$("bFold").title=h.fold;
@@ -731,8 +825,14 @@ function toast(msg,isErr){
     const r=mkNode(h.central);
     const a=mkNode(h.topic);
     r.c.push(a);
-    doc.sheets=[{id:nid(),name:h.sheetDef,theme:"classic",root:r}];
+    doc.sheets=[{id:nid(),name:h.sheetDef,theme:"classic",root:r,updatedAt:Date.now()}];
   }
+  try{const f=await np.call("storeGet",{key:"sync"});syncOn=(f===1||f==="1"||f==='"1"')&&!!GH;}catch(_){}
+  if(syncOn){
+    const remote=await cloudPull();
+    if(remote&&mergeRemote(remote))await np.call("storeSet",{key:"doc",value:doc}).catch(()=>{});
+  }
+  setSyncUI();
   sel=root().id;
   buildPops();renderThemeSel();render();applyView();
   setTimeout(fit,60);
