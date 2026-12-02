@@ -116,6 +116,7 @@ svg.ic{width:15px;height:15px;stroke:currentColor;fill:none;stroke-width:1.8;str
 <input type="file" id="imp" accept=".md,.markdown,.txt,.json" hidden>
 <script>
 "use strict";
+const $=id=>document.getElementById(id);
 /* ================= I18N ================= */
 const I18N={
 zh:{child:"添加子主题 (Tab)",sib:"添加同级主题 (Enter)",del:"删除 (Del)",prio:"优先级",mark:"标记",fold:"折叠/展开",undo:"撤销 (Ctrl+Z)",redo:"重做 (Ctrl+Y)",zin:"放大",zout:"缩小",fit:"适应画布",theme:"结构主题",exp:"导出",imp:"导入",newSheet:"新建画布",renameSheet:"重命名画布",delSheet:"删除画布",confirmDel:"确定删除该节点及其全部子主题？",confirmSheet:"删除这个画布？",clear:"清除",png:"导出 PNG 图片",md:"导出 Markdown",json:"导出 JSON",central:"中心主题",topic:"分支主题",hint:"双击编辑 · Tab 子主题 · Enter 同级 · 拖拽调整结构",imported:"导入完成",readErr:"无法识别文件格式",sheetDef:"思维导图"},
@@ -161,46 +162,63 @@ function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;",
 /* ================= LAYOUT ================= */
 const GAPY=18,GX=64,PADX=18;
 let LAY={pos:{},edges:[],minX:0,minY:0,maxX:0,maxY:0};
-function layRecur(nd,side,depth,top,assign){
+function nodeW(nd,depth){return Math.max(meas(nd.t,depth)+(themeOf().shape==="line"?10:PADX*2),depth===0?110:52);}
+function nodeH(depth){return depth===0?46:depth===1?38:32;}
+function track(x,y,w,h){
+  if(x<LAY.minX)LAY.minX=x;if(x+w>LAY.maxX)LAY.maxX=x+w;
+  if(y<LAY.minY)LAY.minY=y;if(y+h>LAY.maxY)LAY.maxY=y+h;
+}
+/* edge: side>=0 -> left x of this node; side<0 -> right x of this node */
+function layRecur(nd,side,depth,top,edge){
+  const w=nodeW(nd,depth),h=nodeH(depth);
+  const x=side>=0?edge:edge-w;
   const kids=nd.f?[]:nd.c;
-  let w=Math.max(meas(nd.t,depth)+(themeOf().shape==="line"?10:PADX*2),depth===0?110:52);
-  let h=depth===0?46:depth===1?38:32;
-  let ch=0;
-  const sub=[];
-  for(const k of kids){
-    const r=layRecur(k,side,depth+1,top+ch,assign);
-    sub.push(r);ch+=r.h+GAPY;
+  if(!kids.length){
+    LAY.pos[nd.id]={x:x,y:top,w:w,h:h,d:depth,side:side};
+    track(x,top,w,h);
+    return{h:h};
   }
-  if(ch)ch-=GAPY;
+  const cEdge=side>=0?x+w+GX:x-GX;
+  let ch=0;
+  const subs=[];
+  for(const k of kids){
+    const r=layRecur(k,side,depth+1,top+ch,cEdge);
+    subs.push({r:r,k:k});ch+=r.h+GAPY;
+  }
+  ch-=GAPY;
   const H=Math.max(h,ch);
   const y=top+(H-h)/2;
-  const x=side>=0?assign.x:assign.x-w;
   LAY.pos[nd.id]={x:x,y:y,w:w,h:h,d:depth,side:side};
-  if(assign.minY===null||top<assign.minY)assign.minY=top;
-  if(assign.maxY===null||top+H>assign.maxY)assign.maxY=top+H;
-  if(x<assign.minX)assign.minX=x;if(x+w>assign.maxX)assign.maxX=x+w;
-  const pc=side>=0?x+w:x,py=y+h/2;
-  for(const r of sub){
-    const kc=side>=0?r.x:r.x+r.w;
-    LAY.edges.push({x1:pc,y1:py,x2:kc,y2:r.y+r.h/2,side:side,id:nd.id+"_"+r.id,cid:r.id});
+  track(x,y,w,h);
+  const py=y+h/2;
+  for(const s of subs){
+    const p=LAY.pos[s.k.id];
+    const kc=side>=0?p.x:p.x+p.w;
+    LAY.edges.push({x1:side>=0?x+w:x,y1:py,x2:kc,y2:p.y+p.h/2,side:side,id:nd.id+"_"+s.k.id,cid:s.k.id});
   }
-  return{h:H,x:x,y:y,w:w};
+  return{h:H};
 }
 function layout(){
-  LAY={pos:{},edges:[],minX:0,minY:0,maxX:0,maxY:0};
+  LAY={pos:{},edges:[],minX:1e9,minY:1e9,maxX:-1e9,maxY:-1e9};
   const r=root();
-  const rw=Math.max(meas(r.t,0)+PADX*2,110),rh=46;
+  const rw=nodeW(r,0),rh=46;
   LAY.pos[r.id]={x:-rw/2,y:-rh/2,w:rw,h:rh,d:0,side:0};
-  LAY.minX=-rw/2;LAY.maxX=rw/2;LAY.minY=-rh/2;LAY.maxY=rh/2;
+  track(-rw/2,-rh/2,rw,rh);
   const rights=[],lefts=[];
   r.c.forEach((c,i)=>(i%2===0?rights:lefts).push(c));
-  const assign={x:rw/2+GX,minY:null,maxY:null,minX:rw/2,maxX:0};
   let top=-estSide(rights)/2;
-  for(const c of rights){const s=layRecur(c,1,1,top,assign);top+=s.h+GAPY;}
-  const la={x:-rw/2-GX,minY:null,maxY:null,minX:0,maxX:-rw/2};
+  for(const c of rights){
+    const s=layRecur(c,1,1,top,rw/2+GX);top+=s.h+GAPY;
+    const p=LAY.pos[c.id];
+    LAY.edges.push({x1:rw/2,y1:0,x2:p.x,y2:p.y+p.h/2,side:1,id:r.id+"_"+c.id,cid:c.id});
+  }
   top=-estSide(lefts)/2;
-  for(const c of lefts){const s=layRecur(c,-1,1,top,la);top+=s.h+GAPY;}
-  if(la.minY!==null){if(la.minY<LAY.minY)LAY.minY=la.minY;if(la.maxY>LAY.maxY)LAY.maxY=la.maxY;if(la.minX<LAY.minX)LAY.minX=la.minX;if(la.maxX>LAY.maxX)LAY.maxX=la.maxX;}
+  for(const c of lefts){
+    const s=layRecur(c,-1,1,top,-rw/2-GX);top+=s.h+GAPY;
+    const p=LAY.pos[c.id];
+    LAY.edges.push({x1:-rw/2,y1:0,x2:p.x+p.w,y2:p.y+p.h/2,side:-1,id:r.id+"_"+c.id,cid:c.id});
+  }
+  if(LAY.minX===1e9){LAY.minX=-rw/2;LAY.maxX=rw/2;LAY.minY=-rh/2;LAY.maxY=rh/2;}
   LAY.minX-=30;LAY.maxX+=30;LAY.minY-=30;LAY.maxY+=30;
 }
 function estSide(list){let t=0;for(const c of list)t+=estH(c)+GAPY;return list.length?t-GAPY:0;}
@@ -233,7 +251,7 @@ function render(){
   for(const id in LAY.pos){
     const p=LAY.pos[id],nd=findNode(id).n;
     const kids=nd.f?0:nd.c.length;
-    let cls="nd d"+(p.d===0?"root":p.d===1?"1":"2p");
+    let cls="nd "+(p.d===0?"root":"d"+(p.d===1?"1":"2p"));
     if(p.side<0)cls+=" left";
     if(id===sel)cls+=" sel";
     if(th.shape==="pill")cls+=" pillN";
@@ -245,7 +263,7 @@ function render(){
     if(nd.p>0)inner+='<span class="pr" style="display:flex;background:'+PRIOS[nd.p-1]+'">'+nd.p+'</span>';
     if(nd.m)inner+='<span class="mk" style="display:flex">'+esc(nd.m)+'</span>';
     inner+='<span class="txx">'+esc(nd.t||" ")+'</span>';
-    if(nd.c.length)inner+='<span class="cl has" data-fold="'+id+'">'+(nd.f?"+":"−")+'</span>';
+    if(nd.c.length)inner+='<span class="cl has" data-fold="'+id+'">'+(nd.f?String(nd.c.length):"−")+'</span>';
     if(!nd.f||!nd.c.length)inner+='<span class="ab" data-add="'+id+'">+</span>';
     if(nd.f&&nd.c.length)inner+='<span class="ab" data-add="'+id+'">+</span>';
     html+='<div class="'+cls+'" data-id="'+id+'" style="'+style+'">'+inner+'</div>';
@@ -280,7 +298,7 @@ function startEdit(id){
   editor.style.font=fontOf(p.d).replace(/(\d+)px/,m=>Math.round(parseInt(m)*z)+"px");
   editor.style.borderRadius=(themeOf().shape==="pill"?999:10)+"px";
   editor.value=nd.t;
-  editor.focus();editor.select();
+  setTimeout(()=>{if(editId===id){editor.focus();editor.select();}},60);
 }
 function commitEdit(){
   if(editId==null)return;
@@ -327,13 +345,13 @@ view.addEventListener("pointerdown",e=>{
     const id=ndEl.dataset.id;
     if(e.target.dataset.fold){toggleFold(id);return;}
     if(e.target.dataset.add){e.stopPropagation();addChild(id);return;}
-    sel=id;render();
+    if(sel!==id){sel=id;render();}
     drag={id:id,moved:false,sx:e.clientX,sy:e.clientY};
   }else{
     pan={sx:e.clientX,sy:e.clientY,otx:tx,oty:ty};
     view.classList.add("grabbing");
+    view.setPointerCapture(e.pointerId);
   }
-  view.setPointerCapture(e.pointerId);
 });
 view.addEventListener("pointermove",e=>{
   if(pan){tx=pan.otx+(e.clientX-pan.sx);ty=pan.oty+(e.clientY-pan.sy);applyView();repositionEditor();return;}
