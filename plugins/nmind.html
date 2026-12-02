@@ -162,7 +162,12 @@ function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;",
 /* ================= LAYOUT ================= */
 const GAPY=18,GX=64,PADX=18;
 let LAY={pos:{},edges:[],minX:0,minY:0,maxX:0,maxY:0};
-function nodeW(nd,depth){return Math.max(meas(nd.t,depth)+(themeOf().shape==="line"?10:PADX*2),depth===0?110:52);}
+function nodeW(nd,depth){
+  let w=Math.max(meas(nd.t,depth)+(themeOf().shape==="line"?10:PADX*2),depth===0?110:52);
+  if(nd.p>0)w+=20;
+  if(nd.m)w+=16;
+  return w;
+}
 function nodeH(depth){return depth===0?46:depth===1?38:32;}
 function track(x,y,w,h){
   if(x<LAY.minX)LAY.minX=x;if(x+w>LAY.maxX)LAY.maxX=x+w;
@@ -242,7 +247,7 @@ function render(){
   const bw=LAY.maxX-LAY.minX,bh=LAY.maxY-LAY.minY;
   wires.setAttribute("width",bw);wires.setAttribute("height",bh);
   wires.style.left=LAY.minX+"px";wires.style.top=LAY.minY+"px";
-  wires.setAttribute("viewBox","0 0 "+bw+" "+bh);
+  wires.setAttribute("viewBox",LAY.minX+" "+LAY.minY+" "+bw+" "+bh);
   wires.innerHTML=LAY.edges.map(e=>{
     const col=th.rainbow?colorOf(e.cid):cssVar("--border");
     return'<path d="'+edgePath(e)+'" fill="none" stroke="'+col+'" stroke-width="'+(th.rainbow?2:1.5)+'" opacity="'+(th.rainbow?0.9:0.7)+'"/>';
@@ -732,6 +737,8 @@ function toast(msg,isErr){
   buildPops();renderThemeSel();render();applyView();
   setTimeout(fit,60);
   view.tabIndex=0;
+  let rsz=null;
+  window.addEventListener("resize",()=>{clearTimeout(rsz);rsz=setTimeout(fit,150);});
 })();
 </script>
 </body>
