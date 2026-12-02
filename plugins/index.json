@@ -1,6 +1,7 @@
 {"plugins": [
     {"id": "npalette", "version": "1.0.0"},
     {"id": "canvas", "version": "1.0.0"},
-    {"id": "nshelf", "version": "1.0.0"}
+    {"id": "nshelf", "version": "1.0.0"},
+    {"id": "nmind", "version": "1.0.0"}
     ]
 }
